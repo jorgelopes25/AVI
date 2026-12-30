@@ -1,0 +1,20 @@
+# Primeira vez (com internet):  docker compose up --build
+# Depois (sem internet):        docker compose up
+# A app fica em http://localhost:8050
+name: avi
+
+services:
+  app:
+    build: .
+    image: avi-g5
+    init: true                                          # para logo com Ctrl+C
+    ports:
+      - "127.0.0.1:${PORT:-8050}:8050"                  # só este computador vê a app
+    environment:
+      DASH_PROXY: "http://0.0.0.0:8050::http://localhost:${PORT:-8050}"     # o endereço que aparece no terminal
+    volumes:
+      - ./cache:/app/cache                              # sessões descarregadas: ficam na pasta do projeto
+      - fastf1-login:/home/app/.local/share/fastf1      # sessão F1 TV: fica no Docker, nunca na pasta do projeto
+
+volumes:
+  fastf1-login:

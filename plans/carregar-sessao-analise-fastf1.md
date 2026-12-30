@@ -193,6 +193,14 @@ Registo em `docs/calibracao.md`: o que mudou entre qualificação e corrida, e s
 
 ## Registo de execução
 
+**Atualização de 30/12/2026.** Com a app, mudaram pontos deste registo. As razões estão em `docs/trabalho_m3.md` e as medições em `docs/calibracao.md`.
+- D1: as zonas de travagem ficam; a fronteira entre duas zonas passou para o meio entre acelerar a fundo e a travagem seguinte.
+- D3 e D4: a distância junta a posição com a velocidade. O erro por setor desceu para cerca de 0,02 s (desvio-padrão).
+- D5: os testes mantêm o critério ajustado (mediana e percentil 95).
+- D7: sem saída sustentada, a volta não conta para o ponto de aceleração; o tempo das fases mede-se à mesma.
+- Passos 8 e 9: a regra do padrão usa a margem de erro e, na corrida, compara volta a volta; cada cartão tem uma ação com o valor a experimentar.
+- As vistas V1 a V5 estão feitas (`vistas.py` e `app.py`).
+
 Data: 2026-12-15. Estado: **concluído com desvios**. Os 9 testes passam nas três sessões (`pytest tests/`). `carregar_sessao` demora no máximo 4,7 s com cache (critério: < 30 s).
 
 | Passo | Estado | O que foi feito |

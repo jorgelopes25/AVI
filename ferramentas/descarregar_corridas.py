@@ -1,83 +1,53 @@
-"""Descarrega para ./cache/tabelas as corridas (sessão R) de uma ou mais épocas.
+"""Descarrega sessões do FastF1 para ./cache/tabelas, de onde a app as lê.
 
-Uso:  python ferramentas/descarregar_corridas.py 2024 2025 2026
-Cada corrida fica em cache/tabelas/<ano>_<gp>_R/ com laps, car_data, pos_data, results e curvas.
-Corridas já descarregadas (laps existe) são saltadas. Falhas ficam em cache/corridas_falhas.txt.
+Uso:  python ferramentas/descarregar_corridas.py 2026 --gp Monaco --sessoes Q R     um Grande Prémio
+      python ferramentas/descarregar_corridas.py 2024 2025 2026                     todas as corridas dessas épocas
+Cada sessão fica em cache/tabelas/<ano>_<gp>_<sessão>/ com laps, car_data, pos_data, results e curvas.
+Sessões já descarregadas são saltadas. Falhas ficam em cache/corridas_falhas.txt.
 """
-import os, re, sys, time
-import pandas as pd
-import fastf1
+import argparse
+import os
+import sys
+import time
 
-RAIZ = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-CACHE = os.path.join(RAIZ, "cache")
-os.makedirs(os.path.join(CACHE, "fastf1"), exist_ok=True)
-os.makedirs(os.path.join(CACHE, "tabelas"), exist_ok=True)
-fastf1.Cache.enable_cache(os.path.join(CACHE, "fastf1"))
-fastf1.set_log_level("ERROR")
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+import analise  # noqa: E402
+from formato_dados import existe  # noqa: E402
 
-try:
-    import pyarrow  # noqa: F401
-    FMT = "parquet"
-except ImportError:
-    FMT = "csv.gz"
+FALHAS = os.path.join(analise.CACHE, "corridas_falhas.txt")
 
 
-def guardar(df, pasta, nome):
-    df = pd.DataFrame(df).copy()
-    for c in df.columns:
-        if pd.api.types.is_timedelta64_dtype(df[c]):
-            df[c] = df[c].dt.total_seconds()
-    caminho = os.path.join(pasta, f"{nome}.{FMT}")
-    if FMT == "parquet":
-        df.to_parquet(caminho, index=False)
-    else:
-        df.to_csv(caminho, index=False, compression="gzip")
-
-
-def descarregar(ano, ronda, gp):
-    pasta = os.path.join(CACHE, "tabelas", re.sub(r"[^A-Za-z0-9]+", "_", f"{ano}_{gp}_R").strip("_"))
-    if os.path.exists(os.path.join(pasta, f"laps.{FMT}")):
+def descarregar(ano: int, ronda: int, gp: str, sessao: str) -> str:
+    pasta = os.path.join(analise.CACHE, "tabelas", analise.nome_pasta(ano, gp, sessao))
+    if existe(pasta, "laps") and existe(pasta, "pos_data"):
         return "saltada (já na cache)"
-    s = fastf1.get_session(ano, ronda, "R")
-    s.load(laps=True, telemetry=True, weather=False, messages=False)
-    if s.laps is None or len(s.laps) == 0:
-        raise RuntimeError("sem voltas")
-    os.makedirs(pasta, exist_ok=True)
-    guardar(s.laps, pasta, "laps")
-    car = [pd.DataFrame(s.car_data[n]).assign(Driver=s.get_driver(n)["Abbreviation"])
-           for n in s.drivers if n in s.car_data]
-    pos = [pd.DataFrame(s.pos_data[n]).assign(Driver=s.get_driver(n)["Abbreviation"])
-           for n in s.drivers if n in s.pos_data]
-    if car: guardar(pd.concat(car, ignore_index=True), pasta, "car_data")
-    if pos: guardar(pd.concat(pos, ignore_index=True), pasta, "pos_data")
-    if s.results is not None and len(s.results):
-        guardar(s.results, pasta, "results")
-    try:
-        info = s.get_circuit_info()
-        if info is not None:
-            guardar(info.corners, pasta, "curvas")
-    except Exception as e:  # o circuito falha em algumas corridas; não invalida a corrida
-        return f"ok, sem curvas ({type(e).__name__})"
-    return "ok"
+    analise.descarregar(ano, ronda, sessao, pasta)
+    return "ok" if existe(pasta, "curvas") else "ok, sem curvas oficiais"
 
 
-def main(anos):
-    falhas = os.path.join(CACHE, "corridas_falhas.txt")
+def main(anos: list[int], gp: str | None, sessoes: list[str]) -> int:
+    fastf1 = analise.abrir_fastf1()
+    fastf1.set_log_level("ERROR")
+    n_falhas = 0
     for ano in anos:
-        calendario = fastf1.get_event_schedule(ano, include_testing=False)
-        for _, ev in calendario.iterrows():
-            ronda, gp = int(ev["RoundNumber"]), str(ev["EventName"])
-            t0 = time.time()
-            try:
-                estado = descarregar(ano, ronda, gp)
-            except Exception as e:
-                estado = f"FALHA {type(e).__name__}: {str(e)[:200]}"
-                with open(falhas, "a") as f:
-                    f.write(f"{ano} R{ronda} {gp}: {estado}\n")
-            print(f"{ano} R{ronda:02d} {gp}: {estado} ({time.time() - t0:.0f} s)", flush=True)
+        eventos = [fastf1.get_event(ano, gp)] if gp else [e for _, e in fastf1.get_event_schedule(ano, include_testing=False).iterrows()]
+        for ev in eventos:
+            for sessao in sessoes:
+                nome, t0 = f"{ano} R{int(ev['RoundNumber']):02d} {ev['EventName']} {sessao}", time.time()
+                try:
+                    estado = descarregar(ano, int(ev["RoundNumber"]), str(ev["EventName"]), sessao)
+                except Exception as e:                       # uma sessão que falha não para as outras
+                    estado, n_falhas = f"FALHA {type(e).__name__}: {str(e)[:200]}", n_falhas + 1
+                    with open(FALHAS, "a", encoding="utf-8") as f:
+                        f.write(f"{nome}: {estado}\n")
+                print(f"{nome}: {estado} ({time.time() - t0:.0f} s)", flush=True)
+    return n_falhas
 
 
 if __name__ == "__main__":
-    anos = [int(a) for a in sys.argv[1:]] or [2024, 2025, 2026]
-    main(anos)
-    print("Concluído. Formato:", FMT)
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    p.add_argument("anos", nargs="*", type=int, default=[2024, 2025, 2026])
+    p.add_argument("--gp", help="só este Grande Prémio, por exemplo Monaco")
+    p.add_argument("--sessoes", nargs="+", default=["R"], choices=["Q", "R", "S", "SQ"])
+    a = p.parse_args()
+    sys.exit(1 if main(a.anos, a.gp, a.sessoes) else 0)

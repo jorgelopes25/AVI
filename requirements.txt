@@ -1,0 +1,10 @@
+# Versões testadas com Python 3.14, em Windows 11 e no contentor (Dockerfile)
+fastf1==3.10.0
+dash==4.5.2
+plotly==7.3.0
+pandas==3.1.2
+numpy==2.6.0
+scipy==1.18.1
+# tabelas em parquet; onde não carregar, a app usa .csv.gz
+pyarrow==27.0.0
+pytest==9.2.0

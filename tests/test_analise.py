@@ -45,15 +45,17 @@ def test_T_C_setores_perto_dos_oficiais(sessao):
     al = alinhar(Analise(laps=an.laps, car=an.car, pos=an.pos), passo_m=config.PASSO_M,
                  fonte="posicao", referencia=referencia_sessao(an))
     L = an.laps[an.laps["Valida"].astype(bool)]
+    por_volta = {k: g.sort_values("dist_m") for k, g in al.groupby(["Driver", "LapNumber"])}
+    vazia = al.iloc[:0]
     erros = []
     for _, r in L[L["Driver"] == ref].iterrows():
-        dr = al[(al["Driver"] == ref) & (al["LapNumber"] == r["LapNumber"])].sort_values("dist_m")
+        dr = por_volta.get((ref, r["LapNumber"]), vazia)
         if dr.empty or pd.isna(r["Sector2SessionTime"]):
             continue
         b1 = np.interp(r["Sector1SessionTime"] - r["LapStartTime"], dr["t_s"], dr["dist_m"])
         b2 = np.interp(r["Sector2SessionTime"] - r["LapStartTime"], dr["t_s"], dr["dist_m"])
         for _, c in L[(L["Driver"] == comp)].iterrows():
-            dc = al[(al["Driver"] == comp) & (al["LapNumber"] == c["LapNumber"])].sort_values("dist_m")
+            dc = por_volta.get((comp, c["LapNumber"]), vazia)
             if dc.empty or pd.isna(c["Sector1Time"]) or pd.isna(c["Sector2Time"]):
                 continue
             erros.append(abs(np.interp(b1, dc["dist_m"], dc["t_s"]) - c["Sector1Time"]))

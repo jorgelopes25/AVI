@@ -1,0 +1,11 @@
+# o que não vai para a imagem: os dados entram pela pasta cache (compose.yaml)
+.git
+.gitignore
+.claude
+.venv
+**/__pycache__
+cache
+docs
+plans
+*.pdf
+*.md

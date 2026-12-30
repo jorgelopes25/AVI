@@ -3,15 +3,17 @@
 Camadas (ver docs/formato_dados.md):
   bruta      cache/tabelas/<sessão>/*.parquet   tal como a API devolve (tempos em segundos)
   alinhada   gerada por alinhar()               amostras por volta numa grelha regular de distância
-  derivada   fases, prioridades                 ainda não geradas (tarefas do m3)
+  derivada   fases, consistencia, prioridades   geradas por analise.analisar()
 
-Uso (teste):  python formato_dados.py cache/tabelas/2026_Monaco_Q
+Uso (teste):  python formato_dados.py                                 todas as sessões em cache
+              python formato_dados.py cache/tabelas/2026_Monaco_Q    só uma
 """
 from __future__ import annotations
 
 import os
 import sys
 from dataclasses import dataclass
+from functools import lru_cache
 from typing import Optional
 
 import numpy as np
@@ -47,28 +49,37 @@ ESQUEMA = {
         "nGear": ("int", "-", "mudança da amostra mais próxima"),
         "Throttle": ("float", "%", "acelerador limitado a 0-100"),
         "Brake": ("bool", "-", "travão da amostra mais próxima"),
+        "t_tel": ("float", "s", "instante correspondente na telemetria, tempo de sessão"),
     },
     "curvas": {
         "Number": ("int", "-", "número da curva"),
-        "Letter": ("str", "-", "letra de curva (ex.: a, b) se existir"),
-        "Angle": ("float", "graus", "ângulo da curva"),
-        "Distance": ("float", "m", "distância da curva ao início da volta de referência"),
+        "Distance": ("float", "m", "início da travagem, na linha de referência da sessão"),
+        "Fim": ("float", "m", "fronteira com a zona seguinte"),
     },
     "fases": {
         "Driver": ("str", "-", "piloto"),
         "LapNumber": ("float", "-", "volta"),
         "Curva": ("int", "-", "número da curva"),
-        "t_aprox": ("float", "s", "tempo na aproximação (antes da travagem)"),
-        "t_trav": ("float", "s", "tempo na travagem (início da travagem até ao apex)"),
-        "t_saida": ("float", "s", "tempo na saída (apex até acelerador sustentado a 98%)"),
-        "t_resto": ("float", "s", "tempo da reta seguinte até ao segmento seguinte"),
+        "t_aprox": ("float", "s", "tempo do início do segmento até ref começar a travar"),
+        "t_trav": ("float", "s", "tempo daí até ao apex de ref"),
+        "t_saida": ("float", "s", "tempo daí até ref acelerar a fundo (98 % sustentado)"),
+        "t_resto": ("float", "s", "tempo daí até ao segmento seguinte"),
         "t_seg": ("float", "s", "tempo total do segmento"),
+        "v_min_kmh": ("float", "km/h", "velocidade mínima no segmento (apex)"),
+        "mudanca_apex": ("int", "-", "mudança no apex"),
+        "trav_apex_m": ("float", "m", "distância do início da travagem ao apex; nulo sem travagem"),
+        "apex_acel_m": ("float", "m", "distância do apex ao acelerador sustentado; nulo sem saída"),
+        "v_trav_kmh": ("float", "km/h", "velocidade mais alta antes de travar"),
+        "v_saida_kmh": ("float", "km/h", "velocidade no ponto em que ref acelera a fundo"),
     },
     "prioridades": {
         "Curva": ("int", "-", "número da curva"),
-        "Acao": ("str", "-", "ação proposta (hipótese a confirmar; ver m2 secção 6)"),
-        "tempo_potencial_s": ("float", "s", "mediana do tempo perdido na curva nas voltas válidas"),
-        "confianca": ("int", "voltas", "número de voltas que sustentam o padrão"),
+        "Fase": ("str", "-", "fase da curva a que a ação se refere (m2, V4-A); vazio se nenhuma se destacar"),
+        "Acao": ("str", "-", "o que experimentar, com o valor (hipótese a confirmar; ver m2 secção 6)"),
+        "tempo_potencial_s": ("float", "s", "mediana do tempo perdido na curva nas voltas comparáveis"),
+        "margem_s": ("float", "s", "margem de erro dessa mediana (95 %)"),
+        "confianca": ("int", "voltas", "número de voltas no mesmo sentido"),
+        "n_total": ("int", "voltas", "número de voltas comparáveis"),
     },
 }
 
@@ -88,14 +99,97 @@ class Analise:
     prioridades: Optional[pd.DataFrame] = None
     diferenca: Optional[pd.DataFrame] = None
     consistencia: Optional[pd.DataFrame] = None
+    evento: str = ""                    # ano e Grande Prémio, por exemplo "2024_Italian"
+    sessao: Optional[str] = None        # "Q", "R", ... (preenchido por analise.aplicar_validade)
+    tracado: Optional[pd.DataFrame] = None   # desenho do circuito: s_m, x_m, y_m
+    base: Optional[object] = None       # voltas usadas na comparação (analise.Base)
+
+
+def mais_proximo(xs: np.ndarray, x: np.ndarray) -> np.ndarray:
+    """Índice do elemento de xs (crescente) mais próximo de cada x.
+
+    np.searchsorted sozinho dá sempre o elemento seguinte: adiantava o travão até uma amostra.
+    """
+    i = np.clip(np.searchsorted(xs, x), 1, len(xs) - 1)
+    return i - (x - xs[i - 1] <= xs[i] - x)
+
+
+def data_sessao(pasta: str) -> str:
+    """Data da primeira volta (texto ISO), lida sem carregar a tabela toda; vazio se não existir."""
+    base = os.path.join(pasta, "laps")
+    try:
+        if os.path.exists(base + ".csv.gz"):
+            d = pd.read_csv(base + ".csv.gz", usecols=["LapStartDate"], nrows=200)
+        else:
+            d = pd.read_parquet(base + ".parquet", columns=["LapStartDate"])
+        return str(d["LapStartDate"].dropna().min())
+    except (ValueError, KeyError, ImportError):     # sessão sem essa coluna (ilustrativa) ou ilegível neste computador
+        return ""
 
 
 def _ler(pasta: str, nome: str) -> Optional[pd.DataFrame]:
-    for ext, leitor in ((".parquet", pd.read_parquet), (".csv.gz", pd.read_csv)):
-        c = os.path.join(pasta, nome + ext)
-        if os.path.exists(c):
-            return leitor(c)
+    base = os.path.join(pasta, nome)
+    if os.path.exists(base + ".parquet") and (parquet_disponivel() or not os.path.exists(base + ".csv.gz")):
+        return pd.read_parquet(base + ".parquet")
+    if os.path.exists(base + ".csv.gz"):
+        # TrackStatus é um código em texto ("1", "12"): lido como número deixava de coincidir com "1"
+        return pd.read_csv(base + ".csv.gz", dtype={"TrackStatus": str}, low_memory=False)
     return None
+
+
+def evento(pasta: str) -> str:
+    """Ano e GP de uma sessão. Há pastas com o nome completo do GP e outras com o curto (perfil_fastf1.py):
+    "2026_Monaco_Grand_Prix_R" e "2026_Monaco_Q" são ambas de "2026_Monaco"."""
+    return os.path.basename(os.path.normpath(pasta)).rpartition("_")[0].removesuffix("_Grand_Prix")
+
+
+def _curvas(pasta: str) -> Optional[pd.DataFrame]:
+    """Curvas oficiais. Se a API não as devolveu (corrida do Mónaco de 2026), usa as de outra sessão do mesmo evento."""
+    pasta = os.path.normpath(pasta)
+    tabelas = os.path.dirname(pasta) or "."
+    for p in [pasta, *(os.path.join(tabelas, p) for p in sorted(os.listdir(tabelas)) if evento(p) == evento(pasta))]:
+        curvas = _ler(p, "curvas")
+        if curvas is not None:
+            return curvas
+    return None
+
+
+def nomes_pilotos(pasta: str) -> dict[str, str]:
+    """Nome completo de cada piloto pelo código de 3 letras; vazio se a sessão não tiver resultados."""
+    r = _ler(pasta, "results")
+    if r is None or not {"Abbreviation", "FullName"} <= set(r.columns):
+        return {}
+    return r.dropna(subset=["Abbreviation", "FullName"]).set_index("Abbreviation")["FullName"].to_dict()
+
+
+def existe(pasta: str, nome: str) -> bool:
+    """A tabela está em cache, num formato que este computador consegue ler?"""
+    base = os.path.join(pasta, nome)
+    return os.path.exists(base + ".csv.gz") or (os.path.exists(base + ".parquet") and parquet_disponivel())
+
+
+@lru_cache(maxsize=1)
+def parquet_disponivel() -> bool:
+    """O pyarrow pode estar instalado e não carregar (ex.: bloqueado por uma política do Windows)."""
+    try:
+        import pyarrow.parquet  # noqa: F401
+        return True
+    except ImportError:
+        return False
+
+
+def guardar(df: pd.DataFrame, pasta: str, nome: str) -> None:
+    """Guarda uma tabela da camada bruta em Parquet ou, sem pyarrow, em csv.gz. Tempos em segundos."""
+    df = pd.DataFrame(df).copy()
+    for c in df.columns:
+        if pd.api.types.is_timedelta64_dtype(df[c]):
+            df[c] = df[c].dt.total_seconds()
+    os.makedirs(pasta, exist_ok=True)
+    if parquet_disponivel():
+        df.to_parquet(os.path.join(pasta, f"{nome}.parquet"), index=False)
+    else:
+        df.to_csv(os.path.join(pasta, f"{nome}.csv.gz"), index=False,
+                  compression={"method": "gzip", "compresslevel": 1})
 
 
 def carregar(pasta: str) -> Analise:
@@ -104,7 +198,7 @@ def carregar(pasta: str) -> Analise:
     car = _ler(pasta, "car_data")
     if laps is None or car is None:
         raise FileNotFoundError(f"faltam laps ou car_data em {pasta}")
-    return Analise(laps=laps, car=car, pos=_ler(pasta, "pos_data"), curvas=_ler(pasta, "curvas"))
+    return Analise(laps=laps, car=car, pos=_ler(pasta, "pos_data"), curvas=_curvas(pasta), evento=evento(pasta))
 
 
 def alinhar_velocidade(an: Analise, passo_m: float = 5.0, normalizar: bool = True) -> pd.DataFrame:
@@ -141,7 +235,7 @@ def alinhar_velocidade(an: Analise, passo_m: float = 5.0, normalizar: bool = Tru
         # nGear e Brake: amostra mais próxima (valores discretos), sem interpolar
         nearest = np.clip(np.searchsorted(st, t), 0, len(st) - 1)
         brutos[(v["Driver"], float(v["LapNumber"]))] = {
-            "t": t - ini, "d": d, "spd": spd, "thr": thr,
+            "ini": ini, "t": t - ini, "d": d, "spd": spd, "thr": thr,
             "gear": c["nGear"].to_numpy()[nearest], "brk": c["Brake"].to_numpy(bool)[nearest],
         }
     colunas = list(ESQUEMA["alinhada"])
@@ -164,6 +258,7 @@ def alinhar_velocidade(an: Analise, passo_m: float = 5.0, normalizar: bool = Tru
             "nGear": b["gear"][idx].astype(int),
             "Throttle": np.clip(np.interp(grade, d, b["thr"]), 0, 100),
             "Brake": b["brk"][idx],
+            "t_tel": b["ini"] + np.interp(grade, d, b["t"]),
         }))
     return pd.concat(partes, ignore_index=True)[colunas]
 
@@ -183,14 +278,19 @@ def referencia_sessao(an: Analise):
         raise ValueError("sem voltas válidas para definir a referência")
     mais_rapida = voltas.loc[voltas["LapTime"].idxmin()]
     pr = an.pos[an.pos["Driver"] == mais_rapida["Driver"]].sort_values("SessionTime")
-    jan = (pr["SessionTime"] >= mais_rapida["LapStartTime"]) & (pr["SessionTime"] <= mais_rapida["Time"])
-    return linha_referencia(pr[jan])
+    ini, fim, ts = float(mais_rapida["LapStartTime"]), float(mais_rapida["Time"]), pr["SessionTime"].to_numpy(float)
+    # com os pontos interpolados em ini e fim, a linha começa e acaba na meta, sem falhar a última dezena de metros
+    t = np.concatenate(([ini], ts[(ts > ini) & (ts < fim)], [fim]))
+    return linha_referencia(pd.DataFrame({k: np.interp(t, ts, pr[k].to_numpy(float)) for k in ("X", "Y")}))
 
 
 def alinhar(an: Analise, passo_m: float = 5.0, normalizar: bool = False, fonte: str = "posicao",
             referencia=None) -> pd.DataFrame:
-    """Camada alinhada. fonte='posicao' (por omissão) projeta as coordenadas numa linha de referência;
-    fonte='velocidade' integra a velocidade (deriva, ver plans/carregar-sessao-analise-fastf1.md, D3).
+    """Camada alinhada: uma linha a cada passo_m metros de cada volta válida.
+
+    fonte='posicao' (por omissão): distância pela posição e pela velocidade (distancia.volta_na_pista).
+    fonte='velocidade': só a velocidade integrada (deriva, ver plans/carregar-sessao-analise-fastf1.md, D3); só
+    aqui se usa normalizar.
     referencia: resultado de referencia_sessao(sessão completa). Se None, calcula-se a partir de an."""
     if fonte == "velocidade":
         return alinhar_velocidade(an, passo_m, normalizar)
@@ -198,66 +298,37 @@ def alinhar(an: Analise, passo_m: float = 5.0, normalizar: bool = False, fonte: 
         raise ValueError(f"fonte desconhecida: {fonte}")
     if an.pos is None:
         raise ValueError("camada por posição precisa de pos_data na pasta da sessão")
-    from distancia import distancia_de_amostras
-
-    voltas = an.laps[an.laps["Valida"].astype(bool)].dropna(subset=["LapTime"])
-    if voltas.empty:
-        return pd.DataFrame(columns=list(ESQUEMA["alinhada"]))
-    arvore, s_denso, L_ref_pista = referencia if referencia is not None else referencia_sessao(an)
-    pos_por = {p: g.sort_values("SessionTime") for p, g in an.pos.groupby("Driver")}
-    car_por = {p: g.sort_values("SessionTime") for p, g in an.car.groupby("Driver")}
-
-    brutos = {}
-    for _, v in voltas.iterrows():
-        pq, cq = pos_por.get(v["Driver"]), car_por.get(v["Driver"])
-        if pq is None or cq is None:
-            continue
-        ini, fim_v = float(v["LapStartTime"]), float(v["Time"])
-        pt = pq["SessionTime"].to_numpy(float)
-        jp = (pt >= ini) & (pt <= fim_v)
-        if jp.sum() < 2:
-            continue
-        X, Y = pq["X"].to_numpy(float), pq["Y"].to_numpy(float)
-        xb = np.interp([ini, fim_v], pt, X) / 10.0
-        yb = np.interp([ini, fim_v], pt, Y) / 10.0
-        xy = np.vstack([[xb[0], yb[0]], np.column_stack([X[jp], Y[jp]]) / 10.0, [xb[1], yb[1]]])
-        pos_t = np.concatenate(([ini], pt[jp], [fim_v]))
-        d_pos = distancia_de_amostras(xy, arvore, s_denso, L_ref_pista)
-        d_pos = np.maximum.accumulate(d_pos)          # ruído de projeção nunca faz a distância recuar
-
-        ct = cq["SessionTime"].to_numpy(float)
-        jc = (ct >= ini) & (ct <= fim_v)
-        t = np.unique(np.concatenate((pos_t, [ini, fim_v], ct[jc])))
-        t = t[(t >= ini) & (t <= fim_v)]
-        d = np.interp(t, pos_t, d_pos)
-        spd = np.interp(t, ct, cq["Speed"].to_numpy(float))
-        thr = np.interp(t, ct, cq["Throttle"].to_numpy(float))
-        near = np.clip(np.searchsorted(ct, t), 0, len(ct) - 1)
-        brutos[(v["Driver"], float(v["LapNumber"]))] = {
-            "t": t - ini, "d": d, "spd": spd, "thr": thr,
-            "gear": cq["nGear"].to_numpy()[near], "brk": cq["Brake"].to_numpy(bool)[near],
-        }
+    from distancia import volta_na_pista
 
     colunas = list(ESQUEMA["alinhada"])
-    if not brutos:
+    voltas = an.laps[an.laps["Valida"].astype(bool)].dropna(subset=["LapTime"])
+    if voltas.empty:
         return pd.DataFrame(columns=colunas)
-    comprimento_ref = float(np.median([b["d"][-1] for b in brutos.values()]))
+    referencia = referencia if referencia is not None else referencia_sessao(an)
+    pos_por = {p: g.sort_values("SessionTime") for p, g in an.pos.groupby("Driver")}
+    car_por = {p: g.sort_values("SessionTime") for p, g in an.car.groupby("Driver")}
     partes = []
-    for (drv, num), b in brutos.items():
-        d = b["d"] * (comprimento_ref / b["d"][-1]) if normalizar and b["d"][-1] > 0 else b["d"]
-        if d[-1] <= 0:
+    for piloto, do_piloto in voltas.groupby("Driver", sort=False):
+        if piloto not in pos_por or piloto not in car_por:
             continue
-        grade = np.append(np.arange(0.0, d[-1], passo_m), d[-1])
-        idx = np.clip(np.searchsorted(d, grade), 0, len(d) - 1)
-        partes.append(pd.DataFrame({
-            "Driver": drv, "LapNumber": num, "dist_m": grade,
-            "t_s": np.interp(grade, d, b["t"]),
-            "Speed": np.interp(grade, d, b["spd"]),
-            "nGear": b["gear"][idx].astype(int),
-            "Throttle": np.clip(np.interp(grade, d, b["thr"]), 0, 100),
-            "Brake": b["brk"][idx],
-        }))
-    return pd.concat(partes, ignore_index=True)[colunas]
+        p, c = pos_por[piloto], car_por[piloto]
+        tp, xy = p["SessionTime"].to_numpy(float), p[["X", "Y"]].to_numpy(float) / 10.0
+        tc, spd, thr = (c[k].to_numpy(float) for k in ("SessionTime", "Speed", "Throttle"))
+        mud, trav = c["nGear"].to_numpy(), c["Brake"].to_numpy(bool)
+        for v in do_piloto.itertuples():
+            ini, fim = float(v.LapStartTime), float(v.Time)
+            volta = volta_na_pista(tp, xy, tc, spd / 3.6, ini, fim, referencia)
+            if volta is None or volta[2][-1] <= 0:
+                continue
+            t, t_tel, d = volta
+            grade = np.append(np.arange(0.0, d[-1], passo_m), d[-1])
+            tel = np.interp(grade, d, t_tel)                    # instante da telemetria em cada ponto da grelha
+            perto = mais_proximo(tc, tel)                       # mudança e travão não se interpolam
+            partes.append(pd.DataFrame({
+                "Driver": piloto, "LapNumber": float(v.LapNumber), "dist_m": grade, "t_s": np.interp(grade, d, t - ini),
+                "Speed": np.interp(tel, tc, spd), "nGear": mud[perto].astype(int),
+                "Throttle": np.clip(np.interp(tel, tc, thr), 0, 100), "Brake": trav[perto], "t_tel": tel}))
+    return pd.concat(partes, ignore_index=True)[colunas] if partes else pd.DataFrame(columns=colunas)
 
 
 def _tipo_ok(serie: pd.Series, tipo: str) -> bool:
@@ -277,7 +348,7 @@ def validar(an: Analise) -> list[str]:
                "alinhada": an.alinhada, "fases": an.fases, "prioridades": an.prioridades}
 
     for nome, tab in tabelas.items():
-        if tab is None:
+        if tab is None or tab.empty:
             continue
         for col, (tipo, _, _) in ESQUEMA[nome].items():
             if col not in tab.columns:
@@ -323,18 +394,22 @@ def validar(an: Analise) -> list[str]:
     return erros
 
 
-def main(pasta: str) -> int:
-    an = carregar(pasta)
-    an.alinhada = alinhar(an)
-    problemas = validar(an)
-    print(f"{pasta}: {len(an.laps)} voltas, {int(an.laps['Valida'].astype(bool).sum())} válidas, "
-          f"alinhada {len(an.alinhada)} amostras, {an.alinhada['dist_m'].max():.0f} m de grelha")
-    if not problemas:
-        print("validar: OK, nenhum problema")
-    for p in problemas:
-        print("PROBLEMA:", p)
-    return 1 if problemas else 0
+def main(pastas: list[str]) -> int:
+    """Corre a análise dos dois pilotos mais rápidos de cada sessão e valida as tabelas todas. Devolve quantas têm problemas."""
+    from analise import CACHE, Filtros, analisar, aplicar_validade
+
+    tabelas = os.path.join(CACHE, "tabelas")
+    com_problemas = 0
+    for pasta in pastas or [os.path.join(tabelas, p) for p in sorted(os.listdir(tabelas))]:
+        an = aplicar_validade(carregar(pasta), pasta.rpartition("_")[2])
+        validas = an.laps[an.laps["Valida"]]
+        ref, comp = validas.groupby("Driver")["LapTime"].min().nsmallest(2).index
+        problemas = validar(analisar(an, ref, comp, Filtros()))
+        print(f"{os.path.basename(pasta)}: {len(an.laps)} voltas, {len(validas)} válidas; análise de {ref} e {comp}:",
+              "; ".join(problemas) or "sem problemas")
+        com_problemas += bool(problemas)
+    return com_problemas
 
 
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "cache/tabelas/2026_Monaco_Q"))
+    sys.exit(main(sys.argv[1:]))
