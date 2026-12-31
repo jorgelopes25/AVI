@@ -1,6 +1,6 @@
 # O que foi feito no m3
 
-Registo do trabalho da branch `alteracoes-goncalo`, a 30/12/2026: a app, o cálculo que a alimenta, as diferenças face ao m2, os testes e o uso de IA. Serve de base ao relatório final. Os números são do GP de Itália de 2024, salvo indicação, e as medições completas estão em [calibracao.md](calibracao.md).
+Registo do trabalho da branch `alteracoes-goncalo`, a 31/12/2026: a app, o cálculo que a alimenta, as diferenças face ao m2, os testes e o uso de IA. Serviu de base ao rascunho do relatório final ([relatorio_m3_rascunho.docx](relatorio_m3_rascunho.docx)), também escrito com IA e por rever pelo grupo. Os números são do GP de Itália de 2024, salvo indicação, e as medições completas estão em [calibracao.md](calibracao.md).
 
 - [Resumo](#resumo)
 - [A app](#a-app)
@@ -83,9 +83,9 @@ As animações mostram o que mudou. O m2 (5.6) já avisava que a cegueira à mud
 
 - **O rato lê os gráficos de forma contínua.** No panorama e no detalhe, uma linha segue o rato e mostra os valores também entre duas amostras, lidos nas linhas desenhadas; os pontos continuam a marcar as amostras reais. No detalhe, a caixa fica ao lado dos canais, para não os tapar.
 - **Nada depende da animação para ser lido.** Quando ela acaba, os valores estão escritos e parados.
-- **São curtas.** Passar de uma vista para outra leva menos de um segundo, e um clique a meio interrompe o movimento.
+- **As animações são curtas.** Passar de uma vista para outra leva menos de um segundo, e um clique a meio interrompe o movimento.
 - **A repetição só corre a pedido.** O m2 (5.4) aceitou-a apenas como complemento opcional, porque a animação serve mais para apresentar do que para analisar (Robertson et al., 2008).
-- **Respeitam quem não quer movimento.** Com a opção de reduzir o movimento ligada no sistema, as vistas aparecem sem nada a deslocar-se.
+- **A app respeita quem não quer movimento.** Com a opção de reduzir o movimento ligada no sistema, as vistas aparecem sem nada a deslocar-se.
 
 Há uma referência a juntar ao relatório: em duas experiências, Heer e Robertson (2007) concluíram que as transições animadas podem melhorar muito a leitura do que muda entre gráficos.
 
@@ -179,7 +179,7 @@ A recomendação é uma hipótese a experimentar: mostra o que acompanha a perda
 
 ## O que mudou nas vistas
 
-- **As curvas não conclusivas aparecem por omissão**, a cinzento e com "n.c.". Assim vê-se o que ficou de fora, e o m2 (5.8) diz que excluir uma curva é tão importante como incluí-la.
+- **As curvas não conclusivas aparecem por omissão**, a cinzento e com "n.c.". Assim vê-se o que ficou de fora, e o m2 (5.8) diz que excluir uma curva é tão importante como incluí-la. O slide 8 da apresentação do m2 já as mostrava a cinzento.
 - **Só gráficos, indicadores e cartões.** A app não tem textos explicativos: as explicações ficam para o relatório.
 - **Três cartões à vista**, os outros recolhidos: a analista leva duas ou três prioridades ao debrief (5.8).
 - **Distâncias contadas a partir do apex da referência, para os dois pilotos.** Contadas a partir do apex de cada um, quem trava no mesmo sítio e tem o apex mais à frente parecia travar mais cedo.
@@ -245,7 +245,14 @@ O que foi rejeitado ou corrigido mostra como as propostas foram postas à prova:
 - **Uma volta de exemplo fora do normal.** A app desenhava a segunda volta, com o depósito cheio. Agora escolhe a mais parecida com as medianas.
 - **A mudança errada na tabela.** Indicava a 5.ª a quem usa a 4.ª em 18 de 24 voltas, por usar a mediana. Agora mostra a mais usada.
 
-Os quatro últimos pareciam corretos no ecrã, e o erro só apareceu ao comparar com os dados. A IA também não conhece a opinião do grupo nem a experiência de um piloto.
+Os quatro últimos pareciam corretos no ecrã, e o erro só apareceu ao comparar com os dados.
+
+Outros dois defeitos foram encontrados pelo Gonçalo ao usar a app, depois de os testes passarem:
+
+- **Gráficos a mudar de tamanho.** Ao abrir a consistência, apareciam com a altura errada e só depois se ajustavam. Agora abrem logo no tamanho certo, o que foi confirmado fotograma a fotograma.
+- **A caixa do rato no detalhe.** Tapava os gráficos, saltava de amostra em amostra e por vezes desaparecia. Foi substituída pela leitura contínua, e os valores foram comparados com as amostras.
+
+A IA também não conhece a opinião do grupo nem a experiência de um piloto.
 
 No m2, os retratos das personas foram feitos com a IA do Canva. A secção 8 desse relatório diz que o Claude foi a única ferramenta usada, o que tem de ser corrigido.
 
@@ -289,6 +296,6 @@ O DUC pede que o grupo declare um nível (Anexo IV, dimensão B) e o justifique.
 
 | | Ficheiros |
 |---|---|
-| Criados | `app.py`, `vistas.py`, `assets/` (aspeto, animações e letras), `ferramentas/calibrar_regra.py`, `ferramentas/gerar_ilustrativo.py`, `tests/test_app.py`, `tests/test_regra.py`, `pytest.ini`, `requirements.txt`, `Dockerfile`, `compose.yaml`, `.dockerignore`, `README.md`, este documento e as imagens |
+| Criados | `app.py`, `vistas.py`, `assets/` (aspeto, animações e letras), `ferramentas/calibrar_regra.py`, `ferramentas/gerar_ilustrativo.py`, `tests/test_app.py`, `tests/test_regra.py`, `pytest.ini`, `requirements.txt`, `Dockerfile`, `compose.yaml`, `.dockerignore`, `README.md`, este documento, o rascunho do relatório e as imagens |
 | Alterados | `analise.py`, `config.py`, `distancia.py`, `formato_dados.py`, `ferramentas/descarregar_corridas.py`, `tests/conftest.py`, `tests/test_analise.py`, `docs/calibracao.md`, `docs/formato_dados.md`, `plans/carregar-sessao-analise-fastf1.md` |
 | Sem alterações | `ferramentas/calibrar_limiares.py`, `ferramentas/perfil_fastf1.py`, `.claude/skills/`, o relatório m2 |
