@@ -245,9 +245,7 @@ def v1_delta(an: Analise, ref: str, comp: str, sel: int, est: str) -> go.Figure:
                         fillcolor=FAIXA, line=dict(width=0), mode="lines", hoverinfo="skip")
     fig.add_hline(y=0, line=dict(color=AZUL, width=2, dash="dash"))
     fig.add_scatter(x=x, y=y, mode="lines", line=dict(color=LARANJA, width=4), customdata=curva, meta="delta",
-                    hovertext=[f"{n[int(k)]}, {num(a, 0)} m<br><b>{num(b, 3, True)} s</b>" + ("" if np.isnan(m) else f" (±{num(m, 2)})")
-                               for k, a, b, m in zip(curva, x, y, margem)],
-                    hoverinfo="text", showlegend=False)
+                    hovertext=["" if np.isnan(m) else f"±{num(m, 2)} s" for m in margem], hoverinfo="none", showlegend=False)     # lido pelo cursor
     # os dois nomes à direita, afastados se a diferença final for quase nula
     alto = max(float(np.nanmax(np.abs(y) + np.nan_to_num(margem))), 0.05)
     perto = abs(y[-1]) < 0.12 * alto
@@ -256,8 +254,7 @@ def v1_delta(an: Analise, ref: str, comp: str, sel: int, est: str) -> go.Figure:
     fig.add_annotation(x=x[-1], y=0, text=f"{ref} referência", showarrow=False, xanchor="left", xshift=9, font=dict(family=TITULOS, size=20, weight=600),
                        yshift=(-13 if y[-1] >= 0 else 13) if perto else 0)
     _base(fig, margin=dict(l=58, r=136, t=30, b=50), hovermode="x", legend=dict(x=1.01, xanchor="left", y=0, yanchor="top"))
-    fig.update_xaxes(title_text="distância na volta (m)", showgrid=False, range=[0, x[-1]], showspikes=True, spikemode="across",
-                     spikethickness=1, spikecolor=CINZENTO, spikedash="solid")
+    fig.update_xaxes(title_text="distância na volta (m)", showgrid=False, range=[0, x[-1]])
     _sentido(fig, comp)
     return fig
 
@@ -297,25 +294,22 @@ def v2_canais(an: Analise, ref: str, comp: str, sel: int, est: str) -> go.Figure
     if d["margem_s"].notna().any():
         fig.add_scatter(x=[*d["dist_m"], *d["dist_m"][::-1]], y=[*(d["dif_s"] + d["margem_s"]), *(d["dif_s"] - d["margem_s"])[::-1]], fill="toself",
                         fillcolor=FAIXA, line=dict(width=0), mode="lines", hoverinfo="skip", showlegend=False, row=1, col=1)
-    fig.add_scatter(x=d["dist_m"], y=d["dif_s"], mode="lines", line=dict(color=LARANJA, width=3), showlegend=False, meta="atraso",
-                    hovertext=[f"atraso de {comp}: <b>{num(v, 3, True)} s</b>" for v in d["dif_s"]], hoverinfo="text", row=1, col=1)
+    fig.add_scatter(x=d["dist_m"], y=d["dif_s"], mode="lines", line=dict(color=LARANJA, width=3), showlegend=False, meta="atraso", row=1, col=1)
     fig.add_hline(y=0, line=dict(color=AZUL, width=2, dash="dash"), row=1, col=1)
     mudancas = []
     for p, c, simb, traco, fx in ((ref, AZUL, "circle", "solid", fr), (comp, LARANJA, "square", "dash", fc)):
         a = analise.amostras_reais(an, p, voltas[p])
         a = a[a["dist_m"].between(ini - 40, fim + 40)]
         mudancas += list(a["nGear"])
-        leitura = [f"<b>{p}</b>: {num(v, 0)} km/h, acelerador {num(ac, 0)} %, {num(m, 0)}ª" + (", a travar" if t else "")
-                   for v, ac, m, t in zip(a["Speed"], a["Throttle"], a["nGear"], a["Brake"])]
-        for linha, col, forma in ((2, "Speed", "linear"), (3, "Throttle", "linear"), (4, "nGear", "hv")):
+        quem = "ref" if p == ref else "comp"
+        for linha, col, forma, canal in ((2, "Speed", "linear", "vel"), (3, "Throttle", "linear", "acel"), (4, "nGear", "hv", "mud")):
             fig.add_scatter(x=a["dist_m"], y=a[col], mode="lines+markers", name=f"{p}, volta {int(voltas[p])}", legendgroup=p, showlegend=linha == 2,
                             line=dict(color=c, width=2.5, dash=traco, shape=forma), marker=dict(symbol=simb, size=7, color=c),
-                            meta={(2, ref): "vel-ref", (2, comp): "vel-comp"}.get((linha, p)),
-                            hovertext=leitura, hoverinfo="text" if linha == 2 else "skip", row=linha, col=1)
+                            meta=f"{canal}-{quem}", row=linha, col=1)
         g = an.alinhada[(an.alinhada["Driver"] == p) & (an.alinhada["LapNumber"] == voltas[p])
                         & an.alinhada["dist_m"].between(ini, fim)]
         fig.add_scatter(x=g["dist_m"], y=np.where(g["Brake"], p, None), mode="lines", line=dict(color=c, width=11),
-                        showlegend=False, connectgaps=False, hoverinfo="skip", row=5, col=1)
+                        showlegend=False, connectgaps=False, meta=f"trav-{quem}", row=5, col=1)
         for ponto in ("d_trav_m", "d_apex_m", "d_saida_m"):
             fig.add_vline(x=fx[ponto], line=dict(color=c, width=1.5, dash=traco), row=2, col=1)
     for ponto, txt, lado in (("d_trav_m", "trava", "left"), ("d_apex_m", "apex", "right"), ("d_saida_m", "a fundo", "left")):
@@ -325,15 +319,14 @@ def v2_canais(an: Analise, ref: str, comp: str, sel: int, est: str) -> go.Figure
     for i, t in enumerate((f"Atraso de {comp} (s)", "km/h", "Acelerador (%)", "Mudança", "Travão"), 1):
         fig.add_annotation(text=t, showarrow=False, xref="paper", x=0, yref=f"y{i if i > 1 else ''} domain", y=1, xanchor="left", yanchor="bottom",
                            font=dict(size=14, color=TEXTO_SEC))
-    # todos os canais no mesmo eixo de distância: o rato lê os cinco de uma vez. As linhas e os textos vão atrás das séries,
+    # todos os canais no mesmo eixo de distância, que o cursor de assets/movimento.js lê de uma vez. As linhas e os textos vão atrás das séries,
     # porque o Plotly não desenha bem o que aponta para um eixo sem séries
     fig.update_traces(xaxis="x5")
     fig.for_each_shape(lambda s: s.update(xref="x5 domain" if "domain" in s.xref else "x5"))
     fig.for_each_annotation(lambda a: a.update(xref="x5") if a.xref != "paper" else None)
-    _base(fig, margin=dict(l=48, r=8, t=34, b=48), hovermode="x unified", hoversubplots="axis", plot_bgcolor="rgba(0,0,0,0)",
+    _base(fig, margin=dict(l=48, r=8, t=34, b=48), hovermode=False, plot_bgcolor="rgba(0,0,0,0)",
           legend=dict(orientation="h", x=1, xanchor="right", y=1.01, yanchor="bottom"))
-    fig.update_xaxes(range=[ini, fim], showspikes=True, spikemode="across", spikethickness=1, spikecolor=CINZENTO, spikedash="solid",
-                     unifiedhovertitle_text="%{x:.0f} m da volta")
+    fig.update_xaxes(range=[ini, fim])
     fig.update_xaxes(title_text="distância na volta (m)", row=5, col=1)
     fig.update_yaxes(nticks=4, row=1, col=1)
     fig.update_yaxes(range=[-6, 108], tickvals=[0, 50, 100], row=3, col=1)
@@ -354,7 +347,7 @@ def v2_fases(an: Analise, ref: str, comp: str, sel: int, est: str) -> go.Figure:
         x=v, y=list(fases.values()), orientation="h", width=0.5,
         marker=dict(color=[cor("" if c else "nc", x) for c, x in zip(claro, v)], cornerradius=3),
         error_x=dict(type="data", array=m, color=GRAFITE, thickness=1.5, width=4),
-        hovertext=[f"{n}: {comp} {'perde' if x > 0 else 'ganha'} {num(abs(x))} s (margem de erro ±{num(e)} s)" for n, x, e in zip(fases.values(), v, m)],
+        hovertext=["" if np.isnan(e) else f"margem de erro ±{num(e)} s" for e in m],
         hoverinfo="text"))
     for n, x, c in zip(fases.values(), v, claro):
         fig.add_annotation(xref="paper", x=1, y=n, xanchor="left", xshift=6, showarrow=False, align="left",

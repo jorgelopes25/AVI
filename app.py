@@ -423,7 +423,8 @@ def ver_guia(an, p, sel, so, est):
     ficha = [("Início da travagem", f"{num(m['trava_m'], 0)} m antes do apex"), ("Mudança no apex", f"{num(m['mudanca_apex'], 0)}ª"),
              ("Velocidade mínima", f"{num(m['v_min_kmh'], 0)} km/h"), ("Acelerador a fundo", f"{num(m['a_fundo_m'], 0)} m após o apex"),
              ("Incerteza", f"±{num(config.INCERTEZA_AMOSTRA_M, 0)} m")]
-    return [cabecalho(f"{vistas.titulo(an, sel)}: referência de {ref}", voltas_usadas(an, est)),
+    nc = an.consistencia.set_index("Curva")["Estado"].loc[sel] == "nc"          # a referência vale, a diferença entre os dois não está confirmada
+    return [cabecalho(f"{vistas.titulo(an, sel)}: referência de {ref}", html.Strong("n.c.", title="não conclusivo") if nc else None, voltas_usadas(an, est)),
             html.Div(className="duas", children=[
                 grafico("tracado", vistas.v5_tracado(an, ref, comp, sel, est)),
                 html.Dl([html.Div([html.Dt(a), html.Dd(b)]) for a, b in ficha], className="ficha")]),

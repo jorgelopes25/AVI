@@ -338,6 +338,7 @@
   function partir(vista) {
     const raiz = $("#conteudo > .vista");
     if (!raiz || !cena) return;
+    largar();
     const voando = new Map(noAr.filter(v => v.el && v.atual).map(v => [v.el, v.atual.slice()]));
     antes = { vista: raiz.dataset.vista, quando: performance.now(), linhas: linhasDe(raiz), cartoes: cartoesDe(raiz) };
     for (const l of antes.linhas) if (voando.has(l.el)) l.pts = voando.get(l.el);
@@ -462,8 +463,61 @@
     gd.ligado = true;
     gd.on("plotly_afterplot", () => redesenhado(gd));
     if (!/"(delta|canais)"/.test(gd.parentElement.id)) return;
-    gd.on("plotly_hover", e => apontar(e.points[0].x));          // o rato no gráfico mostra no circuito em que sítio da pista se está
-    gd.on("plotly_unhover", () => apontar(null));
+    gd.addEventListener("pointermove", e => seguir(gd, e));
+    gd.addEventListener("pointerleave", largar);
+  }
+
+  // ---------- cursor dos gráficos: segue o rato, e lê as linhas também entre as amostras ----------
+
+  const mira = document.createElement("div"), leitura = document.createElement("div");
+  mira.id = "mira";
+  leitura.id = "leitura";
+  const decimais = (v, n) => (v < 0 ? "−" : "") + Math.abs(v).toFixed(n).replace(".", ","), segundos = v => (v < 0 ? "" : "+") + decimais(v, 3) + " s";
+  const CANAIS = [["vel", "Velocidade (km/h)", v => decimais(v, 0)], ["acel", "Acelerador (%)", v => decimais(v, 0)], ["mud", "Mudança", v => v + "ª"], ["trav", "Travão", v => v ? "sim" : "não"]];
+  let lido = null;                                  // dados do gráfico para que a caixa está montada
+
+  function montarLeitura(gd, linhas) {
+    lido = gd.data;
+    const delta = linhas.delta, nome = k => linhas[k].name.split(",")[0];
+    leitura.className = delta ? "" : "canais";
+    leitura.innerHTML = delta ? `<span data-v="onde"></span><strong data-v="valor"></strong><span data-v="margem"></span>`
+      : `<span data-v="onde"></span><table><tr><td></td><th class="ref"></th><th class="comp"></th></tr>${CANAIS.map(([c, t]) => `<tr><td>${t}</td><td data-v="${c}-ref"></td><td data-v="${c}-comp"></td></tr>`).join("")}</table><p><span></span><strong data-v="valor"></strong></p>`;
+    if (!delta) { $(".ref", leitura).textContent = nome("vel-ref"); $(".comp", leitura).textContent = nome("vel-comp"); $("p span", leitura).textContent = `Atraso de ${nome("vel-comp")}`; }
+    mira.innerHTML = "<i></i>" + Object.keys(linhas).filter(k => !k.startsWith("trav")).map(k => `<b data-l="${k}" class="${k.endsWith("ref") ? "ref" : "comp"}"></b>`).join("");
+  }
+
+  function seguir(gd, e) {
+    if (!gd._fullLayout || !cena) return;
+    const linhas = Object.fromEntries(gd._fullData.filter(t => /^(delta|atraso|(vel|acel|mud|trav)-(ref|comp))$/.test(t.meta)).map(t => [t.meta, t]));
+    const tempo = linhas.delta || linhas.atraso, r = gd.getBoundingClientRect(), area = gd._fullLayout._size;
+    if (!tempo) return;
+    const xa = eixo(gd, tempo.xaxis), px = e.clientX - r.left - xa._offset, py = e.clientY - r.top - area.t;
+    if (px < 0 || px > xa._length || py < 0 || py > area.h) { largar(); return; }
+    if (lido !== gd.data) montarLeitura(gd, linhas);
+    const s = xa.p2d(px), topo = r.top + area.t, por = (k, v) => { const el = $(`[data-v="${k}"]`, leitura); if (el && el.textContent !== v) el.textContent = v; };
+    $("i", mira).style.cssText = `height: ${area.h}px; transform: translate(${e.clientX}px, ${topo}px)`;
+    for (const [k, t] of Object.entries(linhas)) {
+      const j = lugar(t.x, s), degrau = /^(mud|trav)/.test(k), v = degrau ? t.y[Math.floor(j)] : ler(t.y, j), canal = CANAIS.find(c => k.startsWith(c[0] + "-"));
+      if (canal) por(k, canal[2](v));
+      const pino = $(`[data-l="${k}"]`, mira), ya = eixo(gd, t.yaxis);
+      if (pino) pino.style.transform = `translate(${e.clientX}px, ${r.top + ya._offset + ya.d2p(v)}px)`;
+      if (t === tempo) { por("valor", segundos(v)); por("margem", (t.hovertext || [])[Math.round(j)] || ""); }
+    }
+    const curva = linhas.delta && cena.curvas.find(c => s >= c.ini && s < c.fim);
+    por("onde", (curva ? curva.titulo + ", " : "") + decimais(s, 0) + " m" + (curva ? "" : " da volta"));
+    // nos canais, a caixa fica ao lado dos gráficos, para não os tapar; onde não couber, e no panorama, acompanha a linha
+    const larg = linhas.delta ? 200 : 236, alto = linhas.delta ? 88 : 178, cabe = x => x + larg <= window.innerWidth - 8, fora = r.right + 8;
+    const x = !linhas.delta && cabe(fora) ? fora : cabe(e.clientX + 18) ? e.clientX + 18 : e.clientX - 18 - larg;
+    leitura.style.transform = `translate(${x}px, ${Math.max(8, Math.min(e.clientY - alto / 2, window.innerHeight - alto - 8))}px)`;
+    mira.toggleAttribute("data-ver", true);
+    leitura.toggleAttribute("data-ver", true);
+    apontar(s);                                     // e no circuito vê-se em que sítio da pista se está
+  }
+
+  function largar() {
+    mira.removeAttribute("data-ver");
+    leitura.removeAttribute("data-ver");
+    apontar(null);
   }
 
   function apontar(s) {
@@ -518,7 +572,7 @@
   }
 
   function etiqueta(x, y, v) {
-    const texto = (v < 0 ? "−" : "+") + Math.abs(v).toFixed(3).replace(".", ",") + " s";
+    const texto = segundos(v);
     pincel.globalAlpha = 1;
     pincel.font = "700 20px 'Barlow Condensed'";
     const w = pincel.measureText(texto).width + 14, acima = y > 90 ? y - 40 : y + 14;
@@ -612,7 +666,7 @@
     window.Plotly.Plots.resize = gd => gd && gd._fullLayout && Math.abs(gd._fullLayout.width - gd.clientWidth) < 1 && Math.abs(gd._fullLayout.height - gd.clientHeight) < 1 ? Promise.resolve(gd) : ajustar(gd);
     dica = document.createElement("div");
     dica.id = "dica";
-    document.body.append(ceu, dica);
+    document.body.append(ceu, dica, mira, leitura);
 
     const chaves = new MutationObserver(ver);
     function ver() {
@@ -649,7 +703,7 @@
     });
     document.addEventListener("focusin", e => mostrarDica(e.target.matches(".linha:focus-visible") ? e.target : null));
     window.addEventListener("resize", () => { terminarVoos(); pintarEscolhas(); emoldurar(); desenharRecortes($("#conteudo > .vista")); });
-    window.addEventListener("scroll", () => { if (noAr.length || cursores) { terminarVoos(); if (cursores) pararVolta(); } }, { passive: true });
+    window.addEventListener("scroll", () => { largar(); if (noAr.length || cursores) { terminarVoos(); if (cursores) pararVolta(); } }, { passive: true });
     window.addEventListener("beforeprint", () => { terminarVoos(); pousar(); });
   }
 

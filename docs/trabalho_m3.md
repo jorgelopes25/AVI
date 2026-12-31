@@ -65,7 +65,7 @@ Na qualificação, o cartão diz também se o padrão se repete na corrida:
 
 ![Traçado da curva, ficha e halteres](imagens/guia.png)
 
-Onde cada piloto trava, passa no apex e acelera a fundo, a ficha com os valores a praticar e o gráfico de halteres com as três métricas em todas as curvas.
+Onde cada piloto trava, passa no apex e acelera a fundo, a ficha com os valores a praticar e o gráfico de halteres com as três métricas em todas as curvas. Se a curva não passou o filtro de consistência, o título tem "n.c.".
 
 ## Aspeto e animações
 
@@ -81,6 +81,7 @@ As animações mostram o que mudou. O m2 (5.6) já avisava que a cegueira à mud
 | O cálculo demora | os números antigos esbatem-se e os carros andam às voltas | o que se vê ainda é do par anterior |
 | Carrega-se em ▶ | os carros repetem a volta em cerca de 10 s ou, no detalhe e no guia, a curva em tempo real | onde um se atrasa em relação ao outro |
 
+- **O rato lê os gráficos de forma contínua.** No panorama e no detalhe, uma linha segue o rato e mostra os valores também entre duas amostras, lidos nas linhas desenhadas; os pontos continuam a marcar as amostras reais. No detalhe, a caixa fica ao lado dos canais, para não os tapar.
 - **Nada depende da animação para ser lido.** Quando ela acaba, os valores estão escritos e parados.
 - **São curtas.** Passar de uma vista para outra leva menos de um segundo, e um clique a meio interrompe o movimento.
 - **A repetição só corre a pedido.** O m2 (5.4) aceitou-a apenas como complemento opcional, porque a animação serve mais para apresentar do que para analisar (Robertson et al., 2008).
