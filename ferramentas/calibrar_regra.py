@@ -39,6 +39,18 @@ def com_regra(regra: str, f, *args):
         config.REGRA_PADRAO = antes
 
 
+def voltas_comparaveis(an, ref: str, comp: str) -> str:
+    """'30 de 45' na corrida, contando também as dos pares que têm menos do que VOLTAS_MIN; '5 e 5' na qualificação."""
+    antes, config.VOLTAS_MIN = config.VOLTAS_MIN, 1
+    try:
+        b = analise.base_comparacao(an, ref, comp)
+    finally:
+        config.VOLTAS_MIN = antes
+    if b.impedimento:
+        return f"0 de {b.comuns}"
+    return f"{len(b.voltas_ref)} de {b.comuns}" if b.emparelhada else f"{len(b.voltas_ref)} e {len(b.voltas_comp)}"
+
+
 def rotular(fases: pd.DataFrame, voltas, nome: str) -> pd.DataFrame:
     return fases[fases["LapNumber"].isin(voltas)].assign(Driver=nome)
 
@@ -134,8 +146,7 @@ def main(pasta: str) -> None:
             c = c[c["Estado"] == "padrao"]
             tot[regra] += len(c)
             txt[regra] = ", ".join(f"{nomes(a)[r.Curva]} {num(r.dif_med_s, 2, True)} s" for r in c.itertuples()) or "–"
-        n = f"{len(a.base.voltas_ref)} de {a.base.comuns}" if a.base.emparelhada else f"{len(a.base.voltas_ref)} e {len(a.base.voltas_comp)}"
-        print(f"| {ref}, {comp} | {'0 (pneus diferentes)' if a.base.impedimento else n} | {txt['m2']} | {txt['margem']} |")
+        print(f"| {ref}, {comp} | {voltas_comparaveis(a, ref, comp)} | {txt['m2']} | {txt['margem']} |")
     print(f"| **Total** | | **{tot['m2']}** | **{tot['margem']}** |\n")
 
     rng = np.random.default_rng(1)

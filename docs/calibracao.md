@@ -70,19 +70,23 @@ Corrida:
 
 | Par (referência, comparado) | Voltas comparáveis | Padrões, regra do m2 | Padrões, regra do m3 |
 |---|---|---|---|
-| GAS, OCO | 0 (pneus diferentes) | – | – |
-| STR, ALO | 0 (pneus diferentes) | – | – |
+| GAS, OCO | 0 de 46 | – | – |
+| STR, ALO | 0 de 42 | – | – |
 | SAI, LEC | 46 de 48 | – | C1-C3 −0,05 s, C4-C5 −0,07 s, C6 −0,06 s |
-| HUL, MAG | 0 (pneus diferentes) | – | – |
-| BOT, ZHO | 0 (pneus diferentes) | – | – |
+| HUL, MAG | 3 de 45 | – | – |
+| BOT, ZHO | 0 de 47 | – | – |
 | NOR, PIA | 26 de 44 | – | C6 −0,10 s, C7 −0,06 s, C11 +0,05 s |
 | HAM, RUS | 40 de 44 | – | – |
-| RIC, TSU | 0 (pneus diferentes) | C1-C3 +0,79 s, C6 +0,35 s, C7 +0,22 s | – |
+| RIC, TSU | 0 de 5 | C1-C3 +0,79 s, C6 +0,35 s, C7 +0,22 s | – |
 | VER, PER | 30 de 45 | – | C1-C3 −0,10 s, C4-C5 +0,06 s, C7 +0,07 s, C11 +0,06 s |
 | COL, ALB | 49 de 49 | – | C1-C3 −0,15 s |
 | **Total** | | **3** | **11** |
 
-A regra do m2 só dá padrões em RIC/TSU, que andaram com pneus diferentes em quase todas as voltas. O tempo perdido existe, mas vem dos pneus, e o cartão aconselharia o piloto a mudar a condução. Com a regra nova, cinco dos dez pares ficam sem comparação pelo mesmo motivo, e a app diz porquê.
+Com menos de cinco voltas comparáveis (`VOLTAS_MIN`), a regra do m3 não procura padrões, e a app diz porquê. Acontece em cinco dos dez pares.
+
+Com a regra do m2, só RIC/TSU dá padrões, e estes dois não se podem comparar. TSU abandonou na volta 7, e as suas cinco voltas válidas (2 a 6, com o depósito cheio) eram comparadas com as 50 de RIC. A causa não são os pneus: só com as dez voltas de RIC em pneus parecidos (duros, até 12 voltas), os três padrões mantêm-se; só com as voltas 2 a 6 dos dois, desaparecem.
+
+Os outros quatro pares fizeram estratégias de pneus diferentes. Sem a condição dos pneus, a regra do m3 daria cinco padrões em três deles: GAS/OCO (C7 +0,05 s e C11 +0,13 s), STR/ALO (C6 −0,11 s e C11 −0,11 s) e BOT/ZHO (C8-C10 +0,13 s).
 
 Qualificação:
 
@@ -116,6 +120,7 @@ Nas duas primeiras linhas, as voltas de um piloto são divididas ao acaso em doi
 - Com cinco voltas, a regra do m2 vê um padrão falso em cada nove curvas. O m2 já avisava que era permissiva com poucas voltas.
 - Com vinte voltas falha pouco porque quase não dá padrões: exige uma diferença maior do que a variação entre voltas. Uma margem de 95 % falha, por definição, em cerca de 5 % dos casos.
 - Na corrida, a app compara volta a volta, e aí os falsos padrões ficam entre 0,6 % e 2,4 %.
+- Comparar a volta n de um com a volta n do outro evita ainda o efeito do combustível. A segunda metade da corrida de um piloto contra a primeira metade dele próprio dá padrões em 18 dos 19 pilotos com voltas suficientes, sempre a favor da segunda (medido à parte, a 31/12/2026).
 
 ### Em que fase se perde
 
@@ -160,7 +165,7 @@ Testámos duas alternativas menos sensíveis a voltas fora do normal:
 | Mediana dos desvios | 12 | 3,8 % | 8,1 % | 88 % |
 | Voltas ordenadas, sem desvio-padrão | 13 | 4,9 % | 5,5 % | 90 % |
 
-Ficou a que dá menos falsos padrões, porque agir sobre ruído é o erro mais grave identificado no m1. O preço é deixar passar diferenças reais pequenas: RUS perde 0,088 s (±0,088 s) para HAM na Roggia, em 31 de 40 voltas, e fica não conclusivo por pouco.
+Ficou a que dá menos falsos padrões, porque agir sobre ruído é o erro que o m2 considera mais grave. O preço é deixar passar diferenças reais pequenas: RUS perde 0,088 s (±0,088 s) para HAM na Roggia, em 31 de 40 voltas, e fica não conclusivo por pouco.
 
 ### Limites desta calibração
 

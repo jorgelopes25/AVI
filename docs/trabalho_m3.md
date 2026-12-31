@@ -25,7 +25,7 @@ Registo do trabalho da branch `alteracoes-goncalo`, a 31/12/2026: a app, o cálc
 - **O cálculo foi revisto.** Face aos tempos oficiais de setor, o erro desceu de cerca de 0,05 s para 0,02 s.
 - **As regras foram calibradas com dados reais, como o m2 previa.** Duas mudaram, a do padrão e a das fases, e o grupo tem de as confirmar.
 - **Corre em Docker**, com as mesmas versões em Windows e em Mac, e sem internet depois da primeira vez.
-- **Falta** correr com sessões de 2026 e resolver a avaliação que o m2 prometeu.
+- **Falta** correr com sessões de 2026, confirmar as duas regras que mudaram e escrever as partes do relatório que dependem do grupo.
 
 ## A app
 
@@ -87,7 +87,7 @@ As animações mostram o que mudou. O m2 (5.6) já avisava que a cegueira à mud
 - **A repetição só corre a pedido.** O m2 (5.4) aceitou-a apenas como complemento opcional, porque a animação serve mais para apresentar do que para analisar (Robertson et al., 2008).
 - **A app respeita quem não quer movimento.** Com a opção de reduzir o movimento ligada no sistema, as vistas aparecem sem nada a deslocar-se.
 
-Há uma referência a juntar ao relatório: em duas experiências, Heer e Robertson (2007) concluíram que as transições animadas podem melhorar muito a leitura do que muda entre gráficos.
+Em duas experiências, Heer e Robertson (2007) concluíram que as transições animadas podem melhorar muito a leitura do que muda entre gráficos.
 
 Heer, J., e Robertson, G. (2007). Animated transitions in statistical data graphics. *IEEE Transactions on Visualization and Computer Graphics*, 13(6), 1240–1247. https://doi.org/10.1109/TVCG.2007.70539
 
@@ -107,7 +107,7 @@ Heer, J., e Robertson, G. (2007). Animated transitions in statistical data graph
 | V5-A, guia sobre o traçado e ficha | Guia de referência | feito, ampliado na curva escolhida |
 | V5-B, halteres | Guia de referência | feito |
 | Repetição animada (5.4) | botão ▶ | feito, como complemento opcional |
-| Confirmar na corrida os padrões da qualificação (5.3) | cartões da qualificação | feito |
+| Recomendar um padrão da qualificação só se se repetir na corrida (5.3) | cartões da qualificação | feito em parte: o cartão aparece sempre e diz se está confirmado na corrida |
 | Filtros (5.5) | painel da esquerda | feito, menos incluir à mão uma volta que as regras excluíram |
 | Só padrões por omissão (5.5) | filtro "Mostrar só os padrões" | mudou: por omissão veem-se todas as curvas |
 | Limiar de consistência ajustável (5.6) | Filtros | feito |
@@ -134,7 +134,7 @@ O m2 apresentou os limiares como propostas a calibrar com dados (5.3). Foi o que
 **Regra do padrão.** O m2 já receava que a regra fosse permissiva com poucas voltas e cega com muitas. Os dados confirmam as duas coisas:
 
 - Com 5 voltas, 11,5 % das curvas davam um padrão sem haver diferença nenhuma. Com a regra nova são 1,3 %.
-- Na corrida, a regra do m2 só encontra padrões em RIC/TSU, que andaram com pneus diferentes. Nos cinco pares que se podem comparar não encontra nenhum, e sem padrões não há cartões. A regra nova encontra 11.
+- Na corrida, a regra do m2 só encontra padrões em RIC/TSU, que não se podem comparar: TSU abandonou na volta 7, e as suas cinco voltas com o depósito cheio eram comparadas com as 50 de RIC. Nos cinco pares que se podem comparar não encontra nenhum, e sem padrões não há cartões. A regra nova encontra 11.
 
 O m2 rejeitou testes estatísticos por haver poucas voltas e por serem difíceis de comunicar. A margem de erro alarga sozinha quando há poucas voltas e lê-se em segundos.
 
@@ -149,7 +149,7 @@ Para voltar às regras do m2, mudam-se duas linhas no `config.py`. O ± passa en
 
 - A análise falhava quando nenhum dos dois pilotos tinha a volta mais rápida da sessão.
 - As voltas de um piloto comparavam-se só com a melhor volta do outro, que ficava em vantagem. Agora comparam-se medianas ou, na corrida, volta a volta.
-- O ponto mais lento da curva 6 era a saída da curva anterior. A fronteira entre curvas mudou e o apex passou dos 2205 m para cerca de 2530 m.
+- O ponto mais lento da curva 6 era a saída da curva anterior. A fronteira entre curvas mudou e o apex passou de cerca de 2200 m para cerca de 2530 m.
 - Um toque no travão a meio de uma chicane contava como início da travagem. Agora conta a travagem que mais reduz a velocidade.
 - O travão e a mudança vinham sempre da amostra seguinte. Agora vêm da mais próxima.
 - Uma sessão sem curvas oficiais, como a corrida do Mónaco de 2026, usa as de outra sessão do mesmo Grande Prémio.
@@ -183,10 +183,10 @@ A recomendação é uma hipótese a experimentar: mostra o que acompanha a perda
 - **Só gráficos, indicadores e cartões.** A app não tem textos explicativos: as explicações ficam para o relatório.
 - **Três cartões à vista**, os outros recolhidos: a analista leva duas ou três prioridades ao debrief (5.8).
 - **Distâncias contadas a partir do apex da referência, para os dois pilotos.** Contadas a partir do apex de cada um, quem trava no mesmo sítio e tem o apex mais à frente parecia travar mais cedo.
-- **A mudança é a mais usada no apex**, e não a mediana, que podia dar uma mudança que o piloto quase não usa.
+- **A mudança é a mais usada por cada piloto no apex.** Somar a diferença mediana à da referência, como se faz com os metros e os km/h, podia dar uma mudança que não é a habitual do piloto.
 - **A velocidade à chegada é a mais alta antes de travar**, para não depender do sítio onde cada um trava.
 - **A volta desenhada nos canais é a mais parecida com as medianas**, para não mostrar uma volta fora do normal.
-- **A página é grafite**, cor que o m2 (5.7) guardava para o texto. Nos gráficos os valores continuam a grafite sobre branco; no painel e no topo estão a branco. O cinzento das curvas não conclusivas lê-se melhor assim: o contraste passa de 2,5:1, limite que o m2 assumiu, para 6,7:1.
+- **A página é grafite**, cor que o m2 (5.7) guardava para o texto. Nos gráficos os valores continuam a grafite sobre branco; no painel e no topo estão a branco. Aí, o cinzento das curvas não conclusivas lê-se melhor: o contraste passa de 2,5:1, limite que o m2 assumiu, para 6,7:1. Nos gráficos continua a ser de 2,5:1, e por isso a marca "n.c." é precisa.
 - **As cinco vistas cabem num portátil** (medido a 1440 × 790 e a 1536 × 730), sem deslocar a página, que o m2 (5.6) queria evitar.
 - **As curvas têm o número oficial** (C7, C4-C5). Os nomes, como "Lesmo 2", só existem para Monza e acrescentam-se em `NOMES_CURVAS`, no `config.py`.
 
@@ -214,7 +214,7 @@ O grupo tem computadores Windows e Mac, e a demonstração deve ser num MacBook.
 | Sem internet | a app arranca num contentor sem rede e não faz pedidos para fora do computador |
 | Uso no browser | filtros, rato, teclado, cartões, troca de pilotos, repetição e PDF funcionam sem erros, em ecrãs de 800 a 1920 px de largura |
 | Animações | vistas fotograma a fotograma; cliques seguidos, sem esperar pelo fim, deixam a app num estado certo |
-| Rapidez, no computador onde foi feita | uma vista nova aparece até 0,13 s depois do clique; trocar os pilotos leva 0,4 s e um par ainda não analisado cerca de 1,5 s |
+| Rapidez, no computador onde foi feita | uma vista nova aparece até 0,2 s depois do clique; trocar os pilotos leva até 0,4 s e um par ainda não analisado até 1,5 s |
 | Casos difíceis | com pneus diferentes ou o mesmo piloto dos dois lados, a app avisa; com poucas voltas, marca as curvas como não conclusivas |
 
 ## Uso de IA
@@ -236,14 +236,15 @@ O m2 declarou o nível 3 da dimensão C do DUC. O nível 4 pede que os contribut
 
 O que foi rejeitado ou corrigido mostra como as propostas foram postas à prova:
 
-- **Baixar só a incerteza na regra do padrão.** Foi a primeira proposta da IA. Dava 20 % de falsos padrões com cinco voltas e foi abandonada.
+- **Baixar só a incerteza na regra do padrão.** Foi a primeira proposta da IA. Dava cerca de 20 % de falsos padrões com cinco voltas e foi abandonada.
 - **Explicações e factos na app.** A IA acrescentou textos ao lado dos gráficos e dos cartões. O Gonçalo mandou tirá-los, para a app ficar como o grupo a definiu no m2.
 - **Pintar o circuito pela diferença de tempo.** Era uma ideia para o novo aspeto, mas o m2 já a tinha rejeitado (V1-E). O circuito ficou só como contexto.
 - **Linhas a transformarem-se nos gráficos.** Ao abrir o panorama, o detalhe e a consistência, a linha da pista ou os retângulos dos cartões voavam até ao gráfico. O Gonçalo mandou tirar esse movimento, e essas vistas aparecem agora já desenhadas.
-- **Um conselho sem apoio nos dados.** O cartão mandava VER melhorar a saída da curva 11 para chegar mais depressa à curva 1, mas VER já saía dela 8,5 km/h mais depressa do que PER. Agora a app verifica a curva anterior antes de o dizer.
+- **Uma explicação errada para números certos.** A IA atribuiu aos pneus os três padrões de RIC/TSU e escreveu-o nestes documentos. Só ao voltar aos dados se viu que TSU tinha abandonado na volta 7 e que os padrões se mantinham com pneus parecidos ([calibracao.md](calibracao.md#que-padrões-dá-cada-regra)).
+- **Um conselho sem apoio nos dados.** O cartão mandava VER melhorar a saída da curva 11 para chegar mais depressa à curva 1, mas VER já saía dela cerca de 9 km/h mais depressa do que PER. Agora a app verifica a curva anterior antes de o dizer.
 - **Recomendações com diferenças pequenas de mais.** Bastavam 5 m ou 1 km/h, menos do que a telemetria distingue. Agora são precisos 7 m ou 2 km/h.
 - **Uma volta de exemplo fora do normal.** A app desenhava a segunda volta, com o depósito cheio. Agora escolhe a mais parecida com as medianas.
-- **A mudança errada na tabela.** Indicava a 5.ª a quem usa a 4.ª em 18 de 24 voltas, por usar a mediana. Agora mostra a mais usada.
+- **A mudança errada na tabela.** Somava a diferença mediana à mudança da referência: com LEC como referência, indicava a 5.ª a ALO nas curvas 8 a 10, que ele fez em 4.ª em 18 de 28 voltas. Agora mostra a mais usada por cada um.
 
 Os quatro últimos pareciam corretos no ecrã, e o erro só apareceu ao comparar com os dados.
 
@@ -254,20 +255,20 @@ Outros dois defeitos foram encontrados pelo Gonçalo ao usar a app, depois de os
 
 A IA também não conhece a opinião do grupo nem a experiência de um piloto.
 
-No m2, os retratos das personas foram feitos com a IA do Canva. A secção 8 desse relatório diz que o Claude foi a única ferramenta usada, o que tem de ser corrigido.
+No m2, os retratos das personas foram feitos com a IA do Canva. A secção 8 desse relatório diz que o Claude foi a única ferramenta usada, o que o rascunho do m3 já corrige (2.5).
 
 ## Maturidade do protótipo
 
 O DUC pede que o grupo declare um nível (Anexo IV, dimensão B) e o justifique. Proposta, para o grupo decidir:
 
 - **Nível 3, solução demonstrável e integrada: demonstrado.** Dados reais, cálculo, cinco vistas ligadas e exportação funcionam na mesma app.
-- **Nível 4, solução integrada e estável: quase.** Há testes automáticos, casos difíceis tratados, o mesmo resultado dentro e fora do Docker e limites medidos. Falta ver a app estável noutros circuitos, que é o critério que o grupo fixou para este nível: esta versão só correu com Monza. As sessões de 2026 resolvem isso.
+- **Nível 4, solução integrada e estável: quase.** Há testes automáticos, casos difíceis tratados, o mesmo resultado dentro e fora do Docker e limites medidos. Falta ver a app estável noutros circuitos, que é o critério que o grupo fixou para este nível: esta versão só correu com Monza. As sessões de 2026 permitem verificá-lo.
 - **Nível 5, solução consolidada: não.** Pedia a app usada por pilotos ou analistas, em condições próximas das reais.
 
 ## Limites
 
 - Não separa o piloto do carro, mesmo entre companheiros de equipa: a afinação pode ser diferente.
-- Na corrida de Monza, cinco dos dez pares de companheiros não têm comparação, porque os pneus eram diferentes.
+- Na corrida de Monza, cinco dos dez pares de companheiros não têm comparação, porque os pneus tinham composto ou idade diferente em quase todas as voltas em comum.
 - Os padrões perto da margem de erro são frágeis. Em VER/PER, tirar duas voltas baixa-os de quatro para dois.
 - Na qualificação há uma a sete voltas por piloto, e quase nada é conclusivo.
 - Foi calibrada com um só evento.
@@ -281,16 +282,13 @@ O DUC pede que o grupo declare um nível (Anexo IV, dimensão B) e o justifique.
         python ferramentas/calibrar_regra.py 2026_Japanese_Grand_Prix_R
         python formato_dados.py
 
-3. **Avaliação.** O m2 (secção 7) prometeu uma revisão heurística, um percurso cognitivo e tarefas com três a cinco pilotos de sim racing. Os testes com pilotos não se fizeram nem se vão fazer, e o relatório tem de o dizer e explicar porquê. As outras duas partes não precisam de participantes, e o grupo ainda as pode fazer.
+3. **Avaliação.** Os testes com pilotos de sim racing, prometidos no m2 (secção 7), não se fizeram nem se vão fazer. O rascunho já o diz (8.6), e falta o grupo escrever a razão. O grupo deve também repetir na app os três percursos descritos em 8.5. A revisão heurística não precisa de participantes e ainda se pode fazer.
 4. **Experimentar no computador da demonstração**, com a pasta `cache/tabelas` copiada para lá.
-5. **Corrigir no relatório final:**
-   - a incerteza de 12 m do m2, que medida é de cerca de 7 m;
-   - o Claude como única ferramenta de IA do m2, quando os retratos das personas são do Canva;
-   - as "15.000 voltas válidas por piloto" do m1, quando 173 corridas dão cerca de 10 000;
-   - a OpenF1 como fonte única nos slides do m1, quando é o FastF1;
-   - o âmbito de 2018 a 2025, se entrarem sessões de 2026.
-6. **Escrever a parte do grupo no uso de IA:** que ferramentas usou cada um, para quê, o que rejeitou, e que papel teve a IA na primeira versão do cálculo (15/12).
-7. **Declarar os níveis de maturidade** do protótipo e do uso de IA.
+5. **Rever o rascunho do relatório.** Já corrige os erros do m1 e do m2 (2.5): a incerteza de 12 m, as 15.000 voltas por piloto, a OpenF1 como fonte única, o âmbito até 2025 e o Claude como única ferramenta de IA. Falta o grupo:
+   - escrever as três partes a amarelo: o feedback da aula de 15/12 (tabela 9), a razão de não haver avaliação (8.6) e o uso de IA de cada elemento (11.1);
+   - responder aos oito comentários e, no fim, apagar os comentários e o amarelo.
+6. **Escrever a parte do grupo no uso de IA (11.1):** que ferramentas usou cada um, para quê, o que rejeitou, e que papel teve a IA na primeira versão do cálculo (15/12).
+7. **Confirmar os níveis propostos no rascunho:** 3 para o protótipo (secção 10) e 4 para o uso de IA (11.4).
 
 ## Ficheiros
 
